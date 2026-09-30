@@ -1,3 +1,4 @@
+import { BarChart3, CalendarDays, CalendarRange, Clock3 } from "lucide-react";
 import { buildSearch, type AppRoute } from "../../lib/api";
 import { cn } from "../../lib/utils";
 import type { Bootstrap } from "../../types";
@@ -13,10 +14,11 @@ function navHref(route: AppRoute) {
 }
 
 export function ViewTabs({ bootstrap, navigate, route }: ViewTabsProps) {
+  const icons = { s: BarChart3, h: Clock3, d: CalendarDays, m: CalendarRange };
   return (
     <nav
       aria-label={bootstrap.labels.views}
-      className="flex gap-1 rounded-xl border border-border bg-[var(--surface-soft)] p-1 sm:w-fit sm:min-w-[400px]"
+      className="view-navigation"
     >
       {bootstrap.options.pages.map((option) => {
         const href = navHref({
@@ -24,6 +26,7 @@ export function ViewTabs({ bootstrap, navigate, route }: ViewTabsProps) {
           page: option.id as AppRoute["page"]
         });
         const active = route.page === option.id;
+        const Icon = icons[option.id as keyof typeof icons] ?? BarChart3;
 
         return (
           <a
@@ -31,10 +34,10 @@ export function ViewTabs({ bootstrap, navigate, route }: ViewTabsProps) {
             href={href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "flex min-h-10 flex-1 items-center justify-center rounded-lg px-3 py-2 text-center text-sm font-medium transition-colors",
+              "view-link",
               active
-                ? "bg-[var(--tab-active-bg)] text-[var(--tab-active-text)] shadow-sm"
-                : "text-muted-foreground hover:text-foreground"
+                ? "view-link-active"
+                : ""
             )}
             onClick={(event) => {
               if (
@@ -49,7 +52,7 @@ export function ViewTabs({ bootstrap, navigate, route }: ViewTabsProps) {
               navigate({ page: option.id as AppRoute["page"] });
             }}
           >
-            {option.label}
+            <Icon aria-hidden="true" />{option.label}
           </a>
         );
       })}

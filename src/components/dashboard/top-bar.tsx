@@ -17,10 +17,10 @@ export function TopBar({ bootstrap, navigate, route }: TopBarProps) {
   const nextStyle = styles[(styleIndex + 1) % styles.length];
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border surface-glass">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
-        <div className="flex shrink-0 items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--accent)] text-[var(--on-accent)]">
+    <header className="dashboard-topbar">
+      <div className="topbar-inner">
+        <div className="dashboard-brand">
+          <div className="dashboard-brand-mark">
             <Activity aria-hidden="true" className="h-5 w-5" />
           </div>
           <span className="text-lg font-semibold tracking-tight">vnStat</span>
@@ -30,7 +30,7 @@ export function TopBar({ bootstrap, navigate, route }: TopBarProps) {
             <label className="relative min-w-0">
               <span className="sr-only">{bootstrap.labels.interfaces}</span>
               <select
-                className="h-10 w-full max-w-[min(48vw,22rem)] appearance-none truncate rounded-lg border border-border bg-card py-2 pl-3 pr-8 text-sm font-medium sm:max-w-sm"
+                className="interface-select"
                 value={route.iface}
                 onChange={(event) => navigate({ iface: event.target.value })}
               >
@@ -54,7 +54,7 @@ export function TopBar({ bootstrap, navigate, route }: TopBarProps) {
           {styles.length > 1 && nextStyle ? (
             <button
               type="button"
-              className="control-button h-10 w-10 shrink-0 px-0"
+              className="control-button theme-control"
               aria-label={`${bootstrap.labels.themeWord}: ${nextStyle.label}`}
               title={`${bootstrap.labels.themeWord}: ${nextStyle.label}`}
               onClick={() => navigate({ style: nextStyle.id })}

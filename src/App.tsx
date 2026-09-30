@@ -1,5 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { AlertCircle, RefreshCw } from "lucide-react";
+import { AlertCircle, RefreshCw, Network } from "lucide-react";
+import { InsightsSection } from "./components/dashboard/insights-section";
+import { dashboardCopy } from "./lib/dashboard-copy";
 import { DetailSection } from "./components/dashboard/detail-section";
 import { SummarySection } from "./components/dashboard/summary-section";
 import { TopBar } from "./components/dashboard/top-bar";
@@ -25,6 +27,8 @@ export default function App({ bootstrap }: { bootstrap: Bootstrap }) {
     route
   );
   const labels = bootstrap.labels;
+  const copy = dashboardCopy(bootstrap.language);
+  const currentInterface = bootstrap.options.ifaces.find((option) => option.id === route.iface);
 
   useEffect(() => syncTheme(route.style), [route.style]);
 
@@ -61,19 +65,21 @@ export default function App({ bootstrap }: { bootstrap: Bootstrap }) {
     (payload.summaryCards.length > 0 || payload.detail.rows.length > 0);
 
   return (
-    <div className="min-h-screen">
+    <div className="dashboard-shell">
+      <a className="skip-link" href="#main-content">{copy.skip}</a>
       <TopBar bootstrap={bootstrap} navigate={navigate} route={route} />
-      <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:space-y-7 sm:px-6 sm:py-8">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+      <main id="main-content" className="dashboard-main" tabIndex={-1}>
+        <div className="dashboard-heading">
+          <div className="dashboard-title">
+            <p className="dashboard-eyebrow">{copy.analytics}</p>
+            <h1 className="dashboard-title-text">
               {labels.dashboard}
             </h1>
             <p className="mt-2 text-sm text-muted-foreground">
               {labels.dashboardDescription}
             </p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="refresh-controls">
             <p className="text-xs text-muted-foreground" role="status">
               {loading ? (
                 payload ? (
@@ -116,6 +122,13 @@ export default function App({ bootstrap }: { bootstrap: Bootstrap }) {
           </div>
         </div>
 
+        <div className="interface-context" aria-label={copy.interface}>
+          <Network aria-hidden="true" />
+          <strong>{currentInterface?.label ?? route.iface}</strong>
+          {currentInterface?.label !== route.iface ? <span className="interface-id">{route.iface}</span> : null}
+          <span className="context-source">{copy.dataSource}</span>
+        </div>
+
         {error ? (
           <div
             role="alert"
@@ -139,6 +152,7 @@ export default function App({ bootstrap }: { bootstrap: Bootstrap }) {
                 type="button"
                 className="control-button mt-3"
                 onClick={refresh}
+                disabled={loading}
               >
                 {labels.retry}
               </button>
@@ -150,9 +164,13 @@ export default function App({ bootstrap }: { bootstrap: Bootstrap }) {
           <SummarySection cards={payload.summaryCards} bootstrap={bootstrap} />
         ) : null}
 
-        <ViewTabs bootstrap={bootstrap} navigate={navigate} route={route} />
+        <div className="analysis-toolbar">
+          <ViewTabs bootstrap={bootstrap} navigate={navigate} route={route} />
+          <span className="unit-note">{copy.dataUnit}</span>
+        </div>
 
-        <div aria-busy={loading} className="space-y-6">
+        <div aria-busy={loading} className="analysis-content">
+          {loading && payload ? <p className="refresh-note" role="status">{copy.refreshingNote}</p> : null}
           {loading && !payload ? (
             <div className="space-y-4" aria-hidden="true">
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -175,22 +193,25 @@ export default function App({ bootstrap }: { bootstrap: Bootstrap }) {
             </section>
           ) : payload ? (
             <>
-              <Suspense
-                fallback={
-                  <div
-                    role="status"
-                    className="flex h-80 items-center justify-center rounded-xl border border-border bg-card text-sm text-muted-foreground"
-                  >
-                    {labels.loading}
-                  </div>
-                }
-              >
-                <ChartSection
-                  key={`${route.iface}-${route.page}`}
-                  payload={payload}
-                  bootstrap={bootstrap}
-                />
-              </Suspense>
+              <div className="chart-layout">
+                <Suspense
+                  fallback={
+                    <div
+                      role="status"
+                      className="flex h-80 items-center justify-center rounded-xl border border-border bg-card text-sm text-muted-foreground"
+                    >
+                      {labels.loading}
+                    </div>
+                  }
+                >
+                  <ChartSection
+                    key={`${route.iface}-${route.page}`}
+                    payload={payload}
+                    bootstrap={bootstrap}
+                  />
+                </Suspense>
+                <InsightsSection payload={payload} bootstrap={bootstrap} />
+              </div>
               <DetailSection
                 key={`${route.iface}-${route.page}`}
                 payload={payload}
@@ -199,7 +220,7 @@ export default function App({ bootstrap }: { bootstrap: Bootstrap }) {
             </>
           ) : null}
         </div>
-        <footer className="border-t border-border py-5 text-center text-xs text-muted-foreground">
+        <footer className="dashboard-footer">
           {labels.footer}
         </footer>
       </main>

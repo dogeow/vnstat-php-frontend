@@ -1,6 +1,6 @@
 {
   "src/components/dashboard/chart-section.tsx": {
-    "file": "assets/chart-section-BKTZ5eYF.js",
+    "file": "assets/chart-section-BCUl2z7l.js",
     "name": "chart-section",
     "src": "src/components/dashboard/chart-section.tsx",
     "isDynamicEntry": true,
@@ -9,7 +9,7 @@
     ]
   },
   "src/main.tsx": {
-    "file": "assets/main-DWXQDsVu.js",
+    "file": "assets/main-CfI9aiHp.js",
     "name": "main",
     "src": "src/main.tsx",
     "isEntry": true,
@@ -17,7 +17,7 @@
       "src/components/dashboard/chart-section.tsx"
     ],
     "css": [
-      "assets/main-CJXCKPYv.css"
+      "assets/main-BCpMW9yE.css"
     ]
   }
 }

@@ -33,15 +33,15 @@ export function ChartSection({
   return (
     <section
       aria-labelledby="chart-title"
-      className="rounded-xl border border-border bg-card p-4 surface-shadow-sm sm:p-5"
+      className="traffic-chart-card"
     >
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+      <div className="chart-heading">
         <div>
-          <h2 id="chart-title" className="text-sm font-semibold">
+          <h2 id="chart-title" className="section-title">
             {payload.chart.title}
           </h2>
           <p className="mt-1 text-xs text-muted-foreground">
-            {payload.detail.title}
+            {payload.chart.description || payload.detail.title}
           </p>
         </div>
         {hasPoints ? (
@@ -67,7 +67,7 @@ export function ChartSection({
         ) : null}
       </div>
       {hasPoints ? (
-        <div className="h-[230px] min-w-0 sm:h-[300px]">
+        <div className="chart-canvas">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart
               accessibilityLayer
@@ -78,7 +78,7 @@ export function ChartSection({
               <CartesianGrid
                 stroke="var(--chart-grid)"
                 vertical={false}
-                strokeDasharray="3 3"
+                strokeDasharray="4 5"
               />
               <XAxis
                 dataKey="shortLabel"
@@ -110,7 +110,7 @@ export function ChartSection({
                 name={bootstrap.labels.in}
                 fill="var(--rx-bar)"
                 hide={!visible.rx}
-                radius={[3, 3, 0, 0]}
+                radius={[4, 4, 0, 0]}
                 maxBarSize={28}
                 isAnimationActive={false}
               />
@@ -119,7 +119,7 @@ export function ChartSection({
                 name={bootstrap.labels.out}
                 fill="var(--tx-bar)"
                 hide={!visible.tx}
-                radius={[3, 3, 0, 0]}
+                radius={[4, 4, 0, 0]}
                 maxBarSize={28}
                 isAnimationActive={false}
               />

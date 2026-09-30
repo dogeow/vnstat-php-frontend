@@ -47,7 +47,7 @@
     @apply text-inherit no-underline;
   }
 
-  :is(a, button, select):focus-visible {
+  :is(a, button, select, [tabindex]):focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 3px;
   }
@@ -95,4 +95,161 @@
     backdrop-filter: saturate(180%) blur(20px);
     -webkit-backdrop-filter: saturate(180%) blur(20px);
   }
+}
+
+/* A compact analytics workspace, with the same API-backed counters in every view. */
+@layer components {
+  .dashboard-shell { min-height: 100vh; }
+  .dashboard-main { width: min(1184px, calc(100% - 64px)); margin: 0 auto; padding: 34px 0 20px; }
+  .dashboard-main > * + * { margin-top: 22px; }
+  .dashboard-topbar { border-bottom: 1px solid var(--border-soft); background: var(--surface-strong); }
+  .topbar-inner { width: min(1184px, calc(100% - 64px)); min-height: 76px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+  .dashboard-brand { display: flex; flex: 0 0 auto; align-items: center; gap: 11px; }
+  .dashboard-brand-mark { display: grid; width: 35px; height: 35px; place-items: center; border-radius: 10px; background: var(--text); color: var(--surface-strong); }
+  .interface-select { height: 44px; width: 100%; max-width: min(45vw, 300px); padding: 9px 34px 9px 12px; appearance: none; overflow: hidden; text-overflow: ellipsis; border: 1px solid var(--border-soft); border-radius: 9px; background: var(--surface-strong); color: var(--text); font-size: 12px; font-weight: 550; }
+  .control-button { min-height: 44px; }
+  .theme-control { width: 44px; height: 44px; padding: 0; }
+  .dashboard-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; }
+  .dashboard-eyebrow { margin-bottom: 8px; color: var(--muted); font-size: 10px; font-weight: 650; letter-spacing: 0.12em; }
+  .dashboard-title-text { font-size: clamp(26px, 2.5vw, 32px); font-weight: 650; line-height: 1.2; letter-spacing: -0.045em; }
+  .dashboard-title > p:last-child { line-height: 1.6; font-size: 12px; }
+  .refresh-controls { display: flex; flex-shrink: 0; align-items: center; gap: 14px; }
+  .refresh-controls > p { font-size: 11px; }
+  .refresh-controls time { display: block; margin-top: 4px; color: var(--text); text-align: right; }
+  .interface-context { display: flex; align-items: center; gap: 9px; margin-top: 17px; color: var(--muted); font-size: 11px; }
+  .interface-context > svg { width: 14px; height: 14px; flex: 0 0 auto; }
+  .interface-context strong { min-width: 0; overflow-wrap: anywhere; color: var(--text-secondary); font-weight: 550; }
+  .interface-id { padding: 2px 7px; border: 1px solid var(--border-soft); border-radius: 5px; font-family: ui-monospace, monospace; overflow-wrap: anywhere; }
+  .context-source { margin-left: auto; }
+  .summary-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+  .summary-card { min-width: 0; padding: 20px; border: 1px solid var(--border-soft); border-radius: 14px; background: var(--surface-strong); box-shadow: var(--shadow-sm); }
+  .summary-card-total { border-color: color-mix(in srgb, var(--accent) 40%, var(--border-soft)); background: linear-gradient(135deg, var(--surface-strong), var(--accent-soft)); }
+  .summary-card-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; color: var(--muted); font-size: 12px; }
+  .summary-card-heading > svg { flex: 0 0 auto; width: 17px; height: 17px; color: var(--muted); stroke-width: 1.5; }
+  .summary-value { margin: 17px 0 15px; color: var(--text); font-size: clamp(23px, 2.2vw, 30px); line-height: 1.15; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -0.035em; overflow-wrap: anywhere; }
+  .summary-direction-track { height: 4px; display: flex; overflow: hidden; border-radius: 4px; margin-bottom: 16px; background: var(--surface-soft); }
+  .summary-directions { display: grid; gap: 8px; font-size: 11px; }
+  .summary-directions > span { display: flex; align-items: center; gap: 5px; }
+  .summary-directions > span > span:last-child { margin-left: auto; font-variant-numeric: tabular-nums; }
+  .summary-direction-label { color: var(--muted); }
+  .analysis-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; padding-top: 8px; }
+  .view-navigation { display: flex; gap: 4px; min-width: 390px; padding: 4px; border: 1px solid var(--border-soft); border-radius: 11px; background: var(--bg-secondary); }
+  .view-link { display: flex; flex: 1; min-height: 42px; align-items: center; justify-content: center; gap: 7px; padding: 8px 16px; border-radius: 7px; color: var(--muted); font-size: 12px; font-weight: 550; transition: background-color 120ms ease; }
+  .view-link > svg { width: 14px; height: 14px; }
+  .view-link:hover { color: var(--text); }
+  .view-link-active { background: var(--tab-active-bg); color: var(--tab-active-text); box-shadow: 0 1px 4px rgba(28, 44, 88, 0.07); }
+  .unit-note { color: var(--muted); font-size: 10px; }
+  .analysis-content { display: grid; gap: 22px; }
+  .chart-layout { display: grid; grid-template-columns: minmax(0, 1fr) 278px; align-items: stretch; gap: 18px; }
+  .chart-layout:not(:has(.insights-card)) { grid-template-columns: minmax(0, 1fr); }
+  .traffic-chart-card { min-width: 0; padding: 22px; border: 1px solid var(--border-soft); border-radius: 14px; background: var(--surface-strong); box-shadow: var(--shadow-sm); }
+  .chart-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 26px; }
+  .section-title { font-size: 15px; font-weight: 650; line-height: 1.5; }
+  .chart-heading > div > p { line-height: 1.6; }
+  .chart-heading button { border: 1px solid var(--border-soft); }
+  .chart-heading button[aria-pressed="true"] { background: var(--surface-soft); }
+  .chart-canvas { min-width: 0; height: 285px; }
+  .insights-card { min-width: 0; padding: 22px; border: 1px solid var(--border-soft); border-radius: 14px; background: var(--surface-strong); }
+  .insights-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 24px; }
+  .insights-heading h2 { font-size: 13px; font-weight: 650; }
+  .insights-heading > span { color: var(--muted); font-size: 10px; }
+  .metric-label { color: var(--muted); font-size: 11px; }
+  .insights-total { margin: 5px 0 18px; font-size: 24px; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -0.03em; overflow-wrap: anywhere; }
+  .direction-breakdown { display: grid; gap: 10px; }
+  .direction-breakdown > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 11px; }
+  .direction-breakdown dt { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+  .direction-breakdown svg { width: 14px; height: 14px; }
+  .direction-breakdown dd { font-weight: 550; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .direction-breakdown > div:first-child dd, .direction-breakdown > div:first-child svg { color: var(--rx); }
+  .direction-breakdown > div:last-child dd, .direction-breakdown > div:last-child svg { color: var(--tx); }
+  .insights-share { margin-top: 20px; }
+  .insights-share > div:first-child { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--muted); font-size: 10px; }
+  .insights-share strong { color: var(--text); font-weight: 550; }
+  .direction-track { display: flex; height: 5px; margin-top: 8px; border-radius: 4px; overflow: hidden; background: var(--surface-soft); }
+  .direction-track > span:first-child { background: var(--rx-bar); }
+  .direction-track > span:last-child { background: var(--tx-bar); }
+  .peak-record { display: flex; align-items: flex-start; gap: 10px; margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--border-soft); }
+  .peak-record > svg { width: 16px; height: 16px; margin-top: 3px; color: var(--accent); }
+  .peak-record > div { min-width: 0; display: grid; gap: 4px; }
+  .peak-record span { color: var(--muted); font-size: 10px; }
+  .peak-record strong { font-size: 15px; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .peak-record small { font-size: 10px; color: var(--muted); overflow-wrap: anywhere; }
+  .insights-note { margin-top: 20px; color: var(--muted); font-size: 10px; line-height: 1.6; }
+  .traffic-detail-card { min-width: 0; overflow: hidden; border: 1px solid var(--border-soft); border-radius: 14px; background: var(--surface-strong); box-shadow: var(--shadow-sm); }
+  .detail-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; padding: 20px 22px; border-bottom: 1px solid var(--border-soft); }
+  .detail-hint { margin-top: 5px; color: var(--muted); font-size: 11px; }
+  .detail-heading select { min-height: 44px; }
+  .export-button { height: 44px; }
+  .detail-table-scroll { overflow-x: auto; overscroll-behavior-x: contain; }
+  .traffic-table { width: 100%; table-layout: auto; font-size: 12px; }
+  .traffic-table thead th { padding-block: 14px; font-size: 10px; }
+  .traffic-table tbody th, .traffic-table tbody td { padding-block: 15px; }
+  .traffic-table tbody tr:nth-child(even) { background: color-mix(in srgb, var(--surface-soft) 40%, var(--surface-strong)); }
+  .traffic-table tbody tr:hover { background: var(--accent-soft); }
+  .refresh-note { margin: 0; padding: 12px 16px; border: 1px solid var(--border-soft); border-radius: 9px; background: var(--accent-soft); color: var(--text-secondary); font-size: 12px; line-height: 1.6; }
+  .dashboard-footer { display: flex; justify-content: center; padding: 16px 0; color: var(--muted); font-size: 10px; line-height: 1.7; text-align: center; }
+  .skip-link { position: absolute; left: 16px; top: -100px; z-index: 100; padding: 12px 16px; border-radius: 8px; background: var(--text); color: var(--surface-strong); font-size: 13px; }
+  .skip-link:focus { top: 12px; }
+}
+
+@media (max-width: 1023px) {
+  .dashboard-main, .topbar-inner { width: calc(100% - 40px); }
+  .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .chart-layout { grid-template-columns: minmax(0, 1fr); }
+  .insights-card { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 28px; }
+  .insights-heading, .insights-note { grid-column: 1 / -1; }
+  .insights-heading { margin-bottom: 18px; }
+  .insights-total { grid-column: 1; }
+  .direction-breakdown { grid-column: 1; }
+  .insights-share { grid-column: 2; grid-row: 2 / 4; margin-top: 0; }
+  .peak-record { grid-column: 2; grid-row: 4; margin-top: 0; padding-top: 0; border: 0; }
+}
+
+@media (max-width: 639px) {
+  .dashboard-main, .topbar-inner { width: calc(100% - 28px); }
+  .topbar-inner { min-height: 68px; gap: 12px; }
+  .dashboard-main { padding-top: 24px; }
+  .dashboard-main > * + * { margin-top: 18px; }
+  .dashboard-brand { gap: 8px; }
+  .dashboard-brand > span { font-size: 16px; }
+  .dashboard-brand-mark { width: 30px; height: 30px; border-radius: 8px; }
+  .interface-select { max-width: 42vw; font-size: 11px; padding-left: 9px; }
+  .dashboard-heading { flex-direction: column; align-items: stretch; gap: 18px; }
+  .dashboard-title-text { font-size: 27px; }
+  .refresh-controls { justify-content: space-between; }
+  .refresh-controls > p { display: flex; align-items: center; gap: 6px; font-size: 11px; }
+  .refresh-controls time { display: inline; margin: 0; }
+  .interface-context { flex-wrap: wrap; margin-top: 14px; }
+  .context-source { display: none; }
+  .summary-grid { gap: 10px; }
+  .summary-card { padding: 15px 13px; border-radius: 12px; }
+  .summary-card-heading { gap: 7px; font-size: 10px; }
+  .summary-card-heading > svg { width: 14px; height: 14px; }
+  .summary-value { margin: 15px 0; font-size: 22px; }
+  .summary-directions { font-size: 10px; }
+  .summary-direction-label { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .summary-direction-track { margin-bottom: 13px; }
+  .analysis-toolbar { gap: 10px; padding-top: 3px; }
+  .view-navigation { min-width: 0; width: 100%; gap: 2px; }
+  .view-link { min-width: 0; min-height: 44px; padding: 8px 7px; gap: 5px; font-size: 11px; }
+  .view-link > svg { width: 13px; height: 13px; flex: 0 0 auto; }
+  .unit-note { font-size: 10px; }
+  .traffic-chart-card { padding: 18px 14px; border-radius: 12px; }
+  .chart-heading { margin-bottom: 18px; }
+  .chart-heading > div:first-child { width: 100%; }
+  .chart-heading button { min-height: 44px; }
+  .chart-canvas { height: 250px; }
+  .insights-card { gap: 0 20px; padding: 18px; border-radius: 12px; }
+  .insights-total { font-size: 20px; }
+  .insights-heading h2 { font-size: 13px; }
+  .peak-record { gap: 6px; }
+  .peak-record > svg { width: 14px; height: 14px; flex: 0 0 auto; }
+  .peak-record strong { font-size: 13px; overflow-wrap: anywhere; }
+  .direction-breakdown > div { gap: 6px; font-size: 10px; }
+  .detail-heading { padding: 18px 14px; gap: 14px; }
+  .detail-heading > div:last-child { width: 100%; justify-content: space-between; }
+  .traffic-table { font-size: 11px; }
+  .traffic-table tbody th, .traffic-table tbody td { padding-block: 14px; }
+  .traffic-table th:first-child { max-width: 130px; overflow-wrap: anywhere; }
+  .dashboard-footer { padding-inline: 10px; }
 }

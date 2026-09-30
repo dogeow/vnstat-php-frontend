@@ -2,6 +2,8 @@
 
 A modern vnStat dashboard with a React frontend and a small PHP backend.
 
+[中文说明](README_zh.md) · [UI preview and screenshot guide / 界面预览与截图说明](docs/UI_PREVIEW.md)
+
 ## Overview
 
 - Page entry: `index.html`
@@ -199,6 +201,12 @@ npm run build
 ```
 
 The repository already includes built assets in `dist/`, but if you change anything in `src/`, rebuild before deployment.
+
+## Dashboard design
+
+The dashboard now groups usage into period cards, a traffic chart, a chart-scoped overview and a sortable detail table. Incoming and outgoing counters use consistent blue and amber accents in both themes. Narrow screens use two-column cards and stack the chart with its overview.
+
+The chart overview sums only the observations shown in the chart. It does not estimate missing periods or replace the all-time vnStat counter. Zero traffic remains visible; a missing chart has no derived overview. Refreshing explicitly labels previously fetched data.
 
 ## Dashboard controls
 

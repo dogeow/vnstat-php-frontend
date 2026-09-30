@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, CalendarDays, CalendarRange, Clock3, Database } from "lucide-react";
 import type { Bootstrap, SummaryCard } from "../../types";
 
 export function SummarySection({
@@ -8,24 +8,24 @@ export function SummarySection({
   bootstrap: Bootstrap;
   cards: SummaryCard[];
 }) {
+  const icons = { hour: Clock3, day: CalendarDays, month: CalendarRange, total: Database };
   return (
     <section
       aria-label={bootstrap.labels.summaryTitle}
-      className="grid grid-cols-2 gap-3 lg:grid-cols-4"
+      className="summary-grid"
     >
-      {cards.map((card) => (
-        <article
+      {cards.map((card) => {
+        const Icon = icons[card.id as keyof typeof icons] ?? Database;
+        return (<article
           key={card.id}
-          className="min-w-0 rounded-xl border border-border bg-card p-4 surface-shadow-sm sm:p-5"
+          className={`summary-card${card.id === "total" ? " summary-card-total" : ""}`}
         >
-          <p className="text-xs font-medium text-muted-foreground">
-            {card.label}
-          </p>
-          <p className="mt-3 break-words text-xl font-semibold tabular-nums tracking-tight sm:text-2xl xl:text-[1.7rem]">
+          <div className="summary-card-heading"><p>{card.label}</p><Icon aria-hidden="true" /></div>
+          <p className="summary-value">
             {card.formatted.total}
           </p>
           <div
-            className="mb-3 mt-4 flex h-1 overflow-hidden rounded-full bg-[var(--surface-soft)]"
+            className="summary-direction-track"
             aria-hidden="true"
           >
             {card.total > 0 ? (
@@ -41,24 +41,24 @@ export function SummarySection({
               </>
             ) : null}
           </div>
-          <div className="flex flex-col gap-1.5 text-xs">
+          <div className="summary-directions">
             <span className="flex items-center gap-1 text-[var(--rx)]">
-              <ArrowDown aria-hidden="true" className="h-3 w-3 shrink-0" />
-              <span className="sr-only">{bootstrap.labels.in}: </span>
+              <ArrowDownLeft aria-hidden="true" className="h-3 w-3 shrink-0" />
+              <span className="summary-direction-label">{bootstrap.labels.in}</span>
               <span className="break-all font-medium tabular-nums">
                 {card.formatted.rx}
               </span>
             </span>
             <span className="flex items-center gap-1 text-[var(--tx)]">
-              <ArrowUp aria-hidden="true" className="h-3 w-3 shrink-0" />
-              <span className="sr-only">{bootstrap.labels.out}: </span>
+              <ArrowUpRight aria-hidden="true" className="h-3 w-3 shrink-0" />
+              <span className="summary-direction-label">{bootstrap.labels.out}</span>
               <span className="break-all font-medium tabular-nums">
                 {card.formatted.tx}
               </span>
             </span>
           </div>
-        </article>
-      ))}
+        </article>);
+      })}
     </section>
   );
 }

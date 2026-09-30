@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Download } from "lucide-react";
 import type { AppPayload, Bootstrap } from "../../types";
+import { dashboardCopy } from "../../lib/dashboard-copy";
 import { buildTrafficCsv } from "../../lib/export";
 
 type SortOrder = "newest" | "oldest" | "largest";
@@ -39,6 +40,7 @@ export function DetailSection({
   );
   const maxTotal = Math.max(0, ...rows.map((row) => row.total));
   const labels = bootstrap.labels;
+  const copy = dashboardCopy(bootstrap.language);
 
   const exportCsv = () => {
     const blob = new Blob([buildTrafficCsv(rows, labels)], {
@@ -57,11 +59,11 @@ export function DetailSection({
   return (
     <section
       aria-labelledby="detail-title"
-      className="overflow-hidden rounded-xl border border-border bg-card surface-shadow-sm"
+      className="traffic-detail-card"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-4 sm:px-5">
-        <div className="flex items-center gap-2">
-          <h2 id="detail-title" className="text-sm font-semibold">
+      <div className="detail-heading">
+        <div><div className="flex items-center gap-2">
+          <h2 id="detail-title" className="section-title">
             {payload.detail.title}
           </h2>
           <span
@@ -70,7 +72,7 @@ export function DetailSection({
           >
             {rows.length}
           </span>
-        </div>
+        </div><p className="detail-hint">{copy.tableHint}</p></div>
         {rows.length > 0 ? (
           <div className="flex items-center gap-2">
             <select
@@ -87,12 +89,12 @@ export function DetailSection({
             </select>
             <button
               type="button"
-              className="control-button h-10 w-10 px-0"
+              className="control-button export-button"
               aria-label={labels.exportCsv}
               title={labels.exportCsv}
               onClick={exportCsv}
             >
-              <Download aria-hidden="true" className="h-4 w-4" />
+              <Download aria-hidden="true" className="h-4 w-4" /><span>{labels.exportCsv}</span>
             </button>
           </div>
         ) : null}
@@ -105,8 +107,8 @@ export function DetailSection({
           </p>
         </div>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full table-auto text-xs sm:text-sm">
+        <div className="detail-table-scroll" tabIndex={0} role="region" aria-label={payload.detail.title}>
+          <table className="traffic-table">
             <caption className="sr-only">{payload.detail.title}</caption>
             <thead>
               <tr className="border-b border-border bg-[var(--surface-soft)] text-[11px] text-muted-foreground sm:text-xs">
