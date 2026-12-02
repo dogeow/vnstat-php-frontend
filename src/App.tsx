@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { AlertCircle, RefreshCw, Network } from "lucide-react";
+import { ChartBoundary } from "./components/dashboard/chart-boundary";
 import { InsightsSection } from "./components/dashboard/insights-section";
 import { dashboardCopy } from "./lib/dashboard-copy";
 import { DetailSection } from "./components/dashboard/detail-section";
@@ -28,7 +29,14 @@ export default function App({ bootstrap }: { bootstrap: Bootstrap }) {
   );
   const labels = bootstrap.labels;
   const copy = dashboardCopy(bootstrap.language);
-  const currentInterface = bootstrap.options.ifaces.find((option) => option.id === route.iface);
+  const currentInterface = bootstrap.options.ifaces.find(
+    (option) => option.id === route.iface
+  );
+  const currentView = bootstrap.options.pages.find(
+    (option) => option.id === route.page
+  );
+  const routeTitle = `${currentView?.label ?? route.page} · ${currentInterface?.label ?? route.iface} · vnStat`;
+  const title = payload?.meta.documentTitle ?? routeTitle;
 
   useEffect(() => syncTheme(route.style), [route.style]);
 
@@ -40,8 +48,8 @@ export default function App({ bootstrap }: { bootstrap: Bootstrap }) {
   }, [bootstrap]);
 
   useEffect(() => {
-    document.title = payload?.meta.documentTitle ?? bootstrap.documentTitle;
-  }, [bootstrap.documentTitle, payload]);
+    document.title = title;
+  }, [title]);
 
   const navigate = (partial: Partial<AppRoute>) => {
     const nextRoute = { ...route, ...partial };
@@ -194,22 +202,27 @@ export default function App({ bootstrap }: { bootstrap: Bootstrap }) {
           ) : payload ? (
             <>
               <div className="chart-layout">
-                <Suspense
-                  fallback={
-                    <div
-                      role="status"
-                      className="flex h-80 items-center justify-center rounded-xl border border-border bg-card text-sm text-muted-foreground"
-                    >
-                      {labels.loading}
-                    </div>
-                  }
+                <ChartBoundary
+                  message={copy.chartUnavailable}
+                  reloadLabel={copy.reloadPage}
                 >
-                  <ChartSection
-                    key={`${route.iface}-${route.page}`}
-                    payload={payload}
-                    bootstrap={bootstrap}
-                  />
-                </Suspense>
+                  <Suspense
+                    fallback={
+                      <div
+                        role="status"
+                        className="flex h-80 items-center justify-center rounded-xl border border-border bg-card text-sm text-muted-foreground"
+                      >
+                        {labels.loading}
+                      </div>
+                    }
+                  >
+                    <ChartSection
+                      key={`${route.iface}-${route.page}`}
+                      payload={payload}
+                      bootstrap={bootstrap}
+                    />
+                  </Suspense>
+                </ChartBoundary>
                 <InsightsSection payload={payload} bootstrap={bootstrap} />
               </div>
               <DetailSection

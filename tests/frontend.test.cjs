@@ -61,6 +61,22 @@ test('API errors use server messages and never cache traffic', async () => {
     await assert.rejects(api.fetchAppPayload(bootstrap, bootstrap.request), /vnStat unavailable/);
   } finally { global.fetch = original; }
 });
+test('malformed records fail before rendering and valid empty data survives', async () => {
+  const original = global.fetch;
+  const empty = { meta: bootstrap.request, summaryCards: [], chart: { points: [] }, detail: { rows: [] } };
+  try {
+    for (const body of [
+      { ...empty, summaryCards: [{ id: 'day', label: 'Today', rx: 1, tx: 1, total: 2 }] },
+      { ...empty, chart: { points: [null] } },
+      { ...empty, detail: { rows: [{ ...row('bad', 0, 1, 2), time: 'yesterday' }] } }
+    ]) {
+      global.fetch = async () => new Response(JSON.stringify(body));
+      await assert.rejects(api.fetchAppPayload(bootstrap, bootstrap.request), /Request failed/);
+    }
+    global.fetch = async () => new Response(JSON.stringify(empty));
+    assert.deepEqual(await api.fetchAppPayload(bootstrap, bootstrap.request), empty);
+  } finally { global.fetch = original; }
+});
 test('wrong-route and malformed payloads are rejected', async () => {
   const original = global.fetch;
   try {

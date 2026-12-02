@@ -32,7 +32,7 @@
     function vnstat_data_run_command($arguments, array $appConfig)
     {
         $vnstatBin = isset($appConfig['vnstatBin']) ? $appConfig['vnstatBin'] : '';
-        if ($vnstatBin === '' || !is_executable($vnstatBin)) {
+        if ($vnstatBin === '' || !is_executable($vnstatBin) || !function_exists('popen')) {
             return '';
         }
 
@@ -42,21 +42,11 @@
             return '';
         }
 
-        $buffer = '';
-        while (!feof($fd)) {
-            $buffer .= fgets($fd);
-        }
-        pclose($fd);
-
-        return $buffer;
+        $buffer = stream_get_contents($fd);
+        return pclose($fd) === 0 && $buffer !== false ? trim($buffer) : '';
     }
 
-    function vnstat_data_bytes_to_kbytes($bytes)
-    {
-        return $bytes / 1024;
-    }
-
-    function vnstat_data_json_timestamp_from_parts(array $entry, $type)
+    function vnstat_data_json_timestamp_from_parts(array $entry, $type, $legacy)
     {
         if (!isset($entry['date']) || !is_array($entry['date'])) {
             return 0;
@@ -77,28 +67,36 @@
         if ($type === 'hour') {
             if (isset($entry['time']) && is_array($entry['time'])) {
                 $hour = isset($entry['time']['hour']) ? (int) $entry['time']['hour'] : 0;
-                $minute = isset($entry['time']['minute']) ? (int) $entry['time']['minute'] : 0;
+                $minute = (int) ($entry['time']['minute'] ?? $entry['time']['minutes'] ?? 0);
             } elseif (isset($entry['hour'])) {
                 $hour = (int) $entry['hour'];
+            } elseif ($legacy && isset($entry['id'])) {
+                // In v1 JSON the row ID is the local hour of day.
+                $hour = (int) $entry['id'];
+            } else {
+                return 0;
+            }
+            if ($hour < 0 || $hour > 23 || $minute < 0 || $minute > 59) {
+                return 0;
             }
         }
 
         return mktime($hour, $minute, 0, $month, $day, $year);
     }
 
-    function vnstat_data_json_timestamp($entry, $type)
+    function vnstat_data_json_timestamp($entry, $type, $legacy)
     {
         if (isset($entry['timestamp']) && (int) $entry['timestamp'] > 0) {
             return (int) $entry['timestamp'];
         }
 
-        return vnstat_data_json_timestamp_from_parts($entry, $type);
+        return vnstat_data_json_timestamp_from_parts($entry, $type, $legacy);
     }
 
-    function vnstat_data_summary_totals_from_bytes($rxBytes, $txBytes)
+    function vnstat_data_summary_totals($rxKbytes, $txKbytes)
     {
-        $rxKbytes = (int) floor(vnstat_data_bytes_to_kbytes($rxBytes));
-        $txKbytes = (int) floor(vnstat_data_bytes_to_kbytes($txBytes));
+        $rxKbytes = (int) floor($rxKbytes);
+        $txKbytes = (int) floor($txKbytes);
 
         return [
             'totalrx' => (int) floor($rxKbytes / 1024),
@@ -108,33 +106,9 @@
         ];
     }
 
-    function vnstat_data_normalize_json_list($entries, $type)
-    {
-        if (!is_array($entries)) {
-            return [];
-        }
-
-        if ($type === 'top') {
-            return $entries;
-        }
-
-        usort($entries, function ($left, $right) use ($type) {
-            $leftTimestamp = vnstat_data_json_timestamp($left, $type);
-            $rightTimestamp = vnstat_data_json_timestamp($right, $type);
-
-            if ($leftTimestamp === $rightTimestamp) {
-                return 0;
-            }
-
-            return ($leftTimestamp > $rightTimestamp) ? -1 : 1;
-        });
-
-        return $entries;
-    }
-
     function vnstat_data_icu_pattern($pattern)
     {
-        return strtr($pattern, [
+        $tokens = [
             '%a' => 'EEE',
             '%A' => 'EEEE',
             '%b' => 'LLL',
@@ -149,12 +123,15 @@
             '%l' => 'h',
             '%M' => 'mm',
             '%p' => 'a',
-        ]);
+        ];
+        return preg_replace_callback('/%[a-zA-Z]|[a-zA-Z]+/', function ($match) use ($tokens) {
+            return $tokens[$match[0]] ?? "'".$match[0]."'";
+        }, $pattern);
     }
 
     function vnstat_data_php_date_pattern($pattern)
     {
-        return strtr($pattern, [
+        $tokens = [
             '%a' => 'D',
             '%A' => 'l',
             '%b' => 'M',
@@ -169,7 +146,10 @@
             '%l' => 'g',
             '%M' => 'i',
             '%p' => 'A',
-        ]);
+        ];
+        return preg_replace_callback('/%[a-zA-Z]|[a-zA-Z]/', function ($match) use ($tokens) {
+            return $tokens[$match[0]] ?? '\\'.$match[0];
+        }, $pattern);
     }
 
     function vnstat_data_format_time($pattern, $timestamp, $locale)
@@ -235,7 +215,8 @@
         }
 
         if ($type === 'hour') {
-            $startTime = $timestamp - ($timestamp % 3600);
+            // Remove the local minutes, keeping the correct offset in a repeated DST hour.
+            $startTime = $timestamp - (int) date('i', $timestamp) * 60 - (int) date('s', $timestamp);
             $endTime = $startTime + 3600;
 
             return [
@@ -254,16 +235,37 @@
         return [];
     }
 
-    function vnstat_data_build_json_bucket($entries, $type, $useLabel, $locale)
+    function vnstat_data_valid_counters($entry)
+    {
+        if (!is_array($entry)) {
+            return false;
+        }
+        foreach (['rx', 'tx'] as $key) {
+            $value = $entry[$key] ?? null;
+            if (!is_numeric($value) || !is_finite((float) $value) || $value < 0) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    function vnstat_data_build_json_bucket(array $entries, $type, $useLabel, $locale, $legacy)
     {
         $bucket = [];
+        $divisor = $legacy ? 1 : 1024;
 
-        foreach (vnstat_data_normalize_json_list($entries, $type) as $index => $entry) {
-            $timestamp = vnstat_data_json_timestamp($entry, $type);
+        foreach ($entries as $entry) {
+            if (!vnstat_data_valid_counters($entry)) {
+                return null;
+            }
+            $timestamp = vnstat_data_json_timestamp($entry, $type, $legacy);
+            if ($timestamp <= 0) {
+                return null;
+            }
             $row = [
                 'time' => $timestamp,
-                'rx' => isset($entry['rx']) ? vnstat_data_bytes_to_kbytes($entry['rx']) : 0,
-                'tx' => isset($entry['tx']) ? vnstat_data_bytes_to_kbytes($entry['tx']) : 0,
+                'rx' => $entry['rx'] / $divisor,
+                'tx' => $entry['tx'] / $divisor,
                 'act' => 1,
             ];
 
@@ -271,36 +273,60 @@
                 $row = array_merge($row, vnstat_data_bucket_labels($type, $timestamp, $locale));
             }
 
-            $bucket[$index] = $row;
+            $bucket[] = $row;
         }
 
+        if ($type !== 'top') {
+            usort($bucket, function ($left, $right) {
+                return $right['time'] <=> $left['time'];
+            });
+        }
         return $bucket;
     }
 
     function vnstat_data_parse_json($json, $useLabel, array $appConfig)
     {
         $decoded = json_decode($json, true);
-        if (!is_array($decoded) || !isset($decoded['interfaces'][0]['traffic'])) {
+        $traffic = $decoded['interfaces'][0]['traffic'] ?? null;
+        if (!is_array($traffic)) {
             return null;
         }
 
-        $traffic = $decoded['interfaces'][0]['traffic'];
+        // JSON v1 (vnStat 1.x) uses plural bucket keys and KiB counters.
+        $legacy = in_array($decoded['jsonversion'] ?? null, [1, '1'], true);
+        $divisor = $legacy ? 1 : 1024;
         $locale = isset($appConfig['locale']) ? $appConfig['locale'] : 'en_US.UTF-8';
         $data = vnstat_data_empty();
+        $recognized = false;
 
-        $data['hour'] = vnstat_data_build_json_bucket(isset($traffic['hour']) ? $traffic['hour'] : [], 'hour', $useLabel, $locale);
-        $data['day'] = vnstat_data_build_json_bucket(isset($traffic['day']) ? $traffic['day'] : [], 'day', $useLabel, $locale);
-        $data['month'] = vnstat_data_build_json_bucket(isset($traffic['month']) ? $traffic['month'] : [], 'month', $useLabel, $locale);
-        $data['top'] = vnstat_data_build_json_bucket(isset($traffic['top']) ? $traffic['top'] : [], 'top', $useLabel, $locale);
-
-        if (isset($traffic['total']) && is_array($traffic['total'])) {
-            $data['summary'] = vnstat_data_summary_totals_from_bytes(
-                isset($traffic['total']['rx']) ? (int) $traffic['total']['rx'] : 0,
-                isset($traffic['total']['tx']) ? (int) $traffic['total']['tx'] : 0
-            );
+        foreach (['hour', 'day', 'month', 'top'] as $type) {
+            $key = $legacy ? $type.'s' : $type;
+            if (!array_key_exists($key, $traffic)) {
+                continue;
+            }
+            $entries = $traffic[$key];
+            if (!is_array($entries)) {
+                return null;
+            }
+            $data[$type] = vnstat_data_build_json_bucket($entries, $type, $useLabel, $locale, $legacy);
+            if ($data[$type] === null) {
+                return null;
+            }
+            $recognized = true;
         }
 
-        return $data;
+        if (array_key_exists('total', $traffic)) {
+            if (!vnstat_data_valid_counters($traffic['total'])) {
+                return null;
+            }
+            $data['summary'] = vnstat_data_summary_totals(
+                $traffic['total']['rx'] / $divisor,
+                $traffic['total']['tx'] / $divisor
+            );
+            $recognized = true;
+        }
+
+        return $recognized ? $data : null;
     }
 
     function vnstat_data_legacy_metric_row($timestamp, $rx, $tx, $act, $type, $useLabel, $locale)
@@ -323,82 +349,63 @@
     {
         $locale = isset($appConfig['locale']) ? $appConfig['locale'] : 'en_US.UTF-8';
         $data = vnstat_data_empty();
+        $bucketTypes = ['d' => 'day', 'm' => 'month', 'h' => 'hour', 't' => 'top'];
+        $totalKeys = ['totalrx', 'totaltx', 'totalrxk', 'totaltxk'];
 
         foreach ($lines as $line) {
+            if (stripos(ltrim($line), 'error:') === 0) {
+                return null;
+            }
             $parts = explode(';', trim($line));
             if (!isset($parts[0], $parts[1]) || $parts[0] === '') {
                 continue;
             }
 
-            $kind = $parts[0];
-            $index = $parts[1];
-            $timestamp = isset($parts[2]) ? (int) $parts[2] : 0;
-
-            if ($kind === 'd') {
-                $data['day'][$index] = vnstat_data_legacy_metric_row(
-                    $timestamp,
-                    (isset($parts[3]) ? (int) $parts[3] : 0) * 1024 + (isset($parts[5]) ? (int) $parts[5] : 0),
-                    (isset($parts[4]) ? (int) $parts[4] : 0) * 1024 + (isset($parts[6]) ? (int) $parts[6] : 0),
-                    isset($parts[7]) ? (int) $parts[7] : 0,
-                    'day',
-                    $useLabel,
-                    $locale
-                );
+            [$kind, $index] = $parts;
+            if (!isset($bucketTypes[$kind])) {
+                if (in_array($kind, $totalKeys, true) && !ctype_digit($index)) {
+                    return null;
+                }
+                $data['summary'][$kind] = $index;
                 continue;
             }
 
-            if ($kind === 'm') {
-                $data['month'][$index] = vnstat_data_legacy_metric_row(
-                    $timestamp,
-                    (isset($parts[3]) ? (int) $parts[3] : 0) * 1024 + (isset($parts[5]) ? (int) $parts[5] : 0),
-                    (isset($parts[4]) ? (int) $parts[4] : 0) * 1024 + (isset($parts[6]) ? (int) $parts[6] : 0),
-                    isset($parts[7]) ? (int) $parts[7] : 0,
-                    'month',
-                    $useLabel,
-                    $locale
-                );
-                continue;
+            $hourly = $kind === 'h';
+            $columns = $hourly ? 5 : 8;
+            $values = array_slice($parts, 1, $columns - 1);
+            if (count($values) !== $columns - 1 || count(array_filter($values, 'ctype_digit')) !== count($values)) {
+                return null;
             }
 
-            if ($kind === 'h') {
-                $data['hour'][$index] = vnstat_data_legacy_metric_row(
-                    $timestamp,
-                    isset($parts[3]) ? (int) $parts[3] : 0,
-                    isset($parts[4]) ? (int) $parts[4] : 0,
-                    1,
-                    'hour',
-                    $useLabel,
-                    $locale
-                );
-                continue;
+            $timestamp = (int) $parts[2];
+            $rx = (int) $parts[3];
+            $tx = (int) $parts[4];
+            if (!$hourly) {
+                $rx = $rx * 1024 + (int) $parts[5];
+                $tx = $tx * 1024 + (int) $parts[6];
             }
-
-            if ($kind === 't') {
-                $data['top'][$index] = vnstat_data_legacy_metric_row(
-                    $timestamp,
-                    (isset($parts[3]) ? (int) $parts[3] : 0) * 1024 + (isset($parts[5]) ? (int) $parts[5] : 0),
-                    (isset($parts[4]) ? (int) $parts[4] : 0) * 1024 + (isset($parts[6]) ? (int) $parts[6] : 0),
-                    isset($parts[7]) ? (int) $parts[7] : 0,
-                    'top',
-                    $useLabel,
-                    $locale
-                );
-                continue;
-            }
-
-            $data['summary'][$kind] = isset($parts[1]) ? $parts[1] : '';
+            $active = $timestamp > 0 ? ($hourly ? 1 : (int) $parts[7]) : 0;
+            $type = $bucketTypes[$kind];
+            $data[$type][$index] = vnstat_data_legacy_metric_row($timestamp, $rx, $tx, $active, $type, $useLabel, $locale);
         }
 
-        rsort($data['day']);
-        rsort($data['month']);
-        rsort($data['hour']);
+        foreach (['day', 'month', 'hour'] as $type) {
+            usort($data[$type], function ($left, $right) {
+                return $right['time'] <=> $left['time'];
+            });
+        }
 
-        return $data;
-    }
-
-    function vnstat_data_output_has_error(array $lines)
-    {
-        return isset($lines[0]) && strpos($lines[0], 'Error') !== false;
+        foreach ($bucketTypes as $type) {
+            if ($data[$type] !== []) {
+                return $data;
+            }
+        }
+        foreach ($totalKeys as $key) {
+            if (isset($data['summary'][$key])) {
+                return $data;
+            }
+        }
+        return null;
     }
 
     function vnstat_data_fetch($iface, array $appConfig, $useLabel = true)
@@ -411,23 +418,20 @@
             }
         }
 
-        $legacyOutput = vnstat_data_run_command('--dumpdb -i '.escapeshellarg($iface), $appConfig);
-        $legacyLines = $legacyOutput !== '' ? explode("\n", $legacyOutput) : [];
-
-        if ($legacyLines === []) {
-            $legacyLines = vnstat_data_read_dump($iface, $appConfig);
-        }
-
-        if (vnstat_data_output_has_error($legacyLines)) {
-            $dumpLines = vnstat_data_read_dump($iface, $appConfig);
-            if ($dumpLines !== []) {
-                $legacyLines = $dumpLines;
+        foreach (['--exportdb', '--dumpdb'] as $option) {
+            $output = vnstat_data_run_command($option.' -i '.escapeshellarg($iface), $appConfig);
+            if ($output !== '') {
+                $data = vnstat_data_parse_legacy_lines(explode("\n", $output), $useLabel, $appConfig);
+                if ($data !== null) {
+                    return $data;
+                }
             }
         }
 
-        if ($legacyLines === [] || vnstat_data_output_has_error($legacyLines)) {
-            throw new RuntimeException(__('Traffic data is unavailable. Check the vnStat service and interface configuration.'));
+        $data = vnstat_data_parse_legacy_lines(vnstat_data_read_dump($iface, $appConfig), $useLabel, $appConfig);
+        if ($data !== null) {
+            return $data;
         }
 
-        return vnstat_data_parse_legacy_lines($legacyLines, $useLabel, $appConfig);
+        throw new RuntimeException(__('Traffic data is unavailable. Check the vnStat service and interface configuration.'));
     }

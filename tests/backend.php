@@ -40,6 +40,28 @@ $source = ['interfaces' => [['traffic' => [
 $data = vnstat_data_parse_json(json_encode($source), true, $config);
 check($data['hour'][0]['rx'] === 4, 'JSON converts bytes to KB and sorts newest first.');
 check($data['day'][0]['label'] === '09月12日', 'Chinese dates do not mix English month names.');
+$v1 = ['jsonversion' => '1', 'interfaces' => [['traffic' => [
+    'hours' => [['id' => 12, 'date' => ['year' => 2026, 'month' => 9, 'day' => 12], 'rx' => 32, 'tx' => 16]],
+    'days' => [['date' => ['year' => 2026, 'month' => 9, 'day' => 12], 'rx' => 64, 'tx' => 32]],
+    'months' => [['date' => ['year' => 2026, 'month' => 9], 'rx' => 128, 'tx' => 64]],
+    'tops' => [['date' => ['year' => 2026, 'month' => 9, 'day' => 11], 'rx' => 96, 'tx' => 32]],
+    'total' => ['rx' => 2049, 'tx' => 1024],
+]]]];
+$legacyJson = vnstat_data_parse_json(json_encode($v1), true, $config);
+check($legacyJson['hour'][0]['label'] === '12:00 - 13:00', 'vnStat 1.x hour IDs encode local hours.');
+check(array_map(function ($kind) use ($legacyJson) { return $legacyJson[$kind][0]['rx']; }, ['hour', 'day', 'month', 'top']) === [32, 64, 128, 96], 'Legacy JSON reads plural buckets without dividing KiB again.');
+check(json_api_summary_legacy_payload($legacyJson)['total']['rx'] === 2049, 'Legacy JSON cumulative totals stay in KiB.');
+foreach ([['hour' => [null]], ['hour' => 'bad'], ['total' => ['rx' => 'NaN', 'tx' => 0]], ['unknown' => []]] as $traffic) {
+    $invalid = json_encode(['interfaces' => [['traffic' => $traffic]]]);
+    check(vnstat_data_parse_json($invalid, true, $config) === null, 'An invalid JSON source must allow fallback.');
+}
+$empty = json_encode(['interfaces' => [['traffic' => ['hour' => []]]]]);
+check(vnstat_data_parse_json($empty, true, $config) === vnstat_data_empty(), 'An explicitly empty series is valid.');
+date_default_timezone_set('Asia/Kolkata');
+$localHour = vnstat_data_bucket_labels('hour', strtotime('2026-09-12 12:15:00'), 'en_US');
+check($localHour['label'] === '12:00 - 13:00', 'Hour boundaries are local in fractional-offset time zones.');
+check(vnstat_data_format_time('%Hh%M', strtotime('2026-09-12 12:15:00'), 'fr_FR') === '12h15', 'Literal French hour separator survives date formatting.');
+date_default_timezone_set('UTC');
 $cards = json_api_build_summary_cards($data, null, $now);
 check(count($cards) === 4 && $cards[0]['label'] === '本小时', 'Current summaries contain four accurate periods.');
 $older = json_api_build_summary_cards($data, null, strtotime('2026-10-01 UTC'));
@@ -69,6 +91,9 @@ try {
     $relative = str_repeat('../', count(array_filter(explode('/', $root)))).ltrim($dumpDir, '/');
     $fallback = vnstat_data_fetch('eth0', ['vnstatBin' => '/missing/vnstat', 'dataDir' => $relative]);
     check($fallback['hour'][0]['rx'] === 32, 'Relative dump paths resolve from the project root, including API requests.');
+    check(vnstat_data_parse_legacy_lines(['h;0;0;0;0'], true, $config)['hour'][0]['act'] === 0, 'Unused dump slots are hidden from the hourly chart.');
+    check(vnstat_data_parse_legacy_lines(['bad;header'], true, $config) === null, 'Unrecognized dump output cannot hide a source failure.');
+    check(vnstat_data_parse_legacy_lines(['h;0;bad;9;2'], true, $config) === null, 'Malformed legacy counters cannot turn into zero traffic.');
     chdir($cwd);
 } finally {
     unlink($dumpDir.'/vnstat_dump_eth0');

@@ -1,4 +1,6 @@
-import type { AppPayload, Bootstrap, PageKey } from "../types";
+import type {
+  AppPayload, Bootstrap, DetailRow, PageKey, SummaryCard
+} from "../types";
 import { readSavedTheme } from "./theme";
 
 export interface AppRoute {
@@ -101,6 +103,28 @@ export function buildSearch(route: AppRoute): string {
   return `?${params.toString()}`;
 }
 
+function isTrafficRecord(value: unknown): value is SummaryCard {
+  const row = value as Partial<SummaryCard> | null;
+  return Boolean(
+    row &&
+    typeof row.id === "string" &&
+    typeof row.label === "string" &&
+    (["rx", "tx", "total"] as const).every((key) => {
+      const count = row[key];
+      return (
+        typeof count === "number" && Number.isFinite(count) && count >= 0 &&
+        typeof row.formatted?.[key] === "string"
+      );
+    })
+  );
+}
+
+function isDetailRow(row: DetailRow): boolean {
+  return (
+    isTrafficRecord(row) && Number.isFinite(row.time) && typeof row.shortLabel === "string"
+  );
+}
+
 export async function fetchAppPayload(
   bootstrap: Bootstrap,
   route: AppRoute,
@@ -122,8 +146,11 @@ export async function fetchAppPayload(
     payload.meta?.iface !== route.iface ||
     payload.meta?.page !== route.page ||
     !Array.isArray(payload.summaryCards) ||
+    !payload.summaryCards.every(isTrafficRecord) ||
     !Array.isArray(payload.chart?.points) ||
-    !Array.isArray(payload.detail?.rows)
+    !payload.chart.points.every(isDetailRow) ||
+    !Array.isArray(payload.detail?.rows) ||
+    !payload.detail.rows.every(isDetailRow)
   ) {
     throw new Error(bootstrap.labels.requestFailed);
   }

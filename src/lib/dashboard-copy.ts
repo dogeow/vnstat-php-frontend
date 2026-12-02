@@ -13,6 +13,8 @@ export function dashboardCopy(language: string) {
     tableHint: "原始计数 · 支持排序与 CSV 导出",
     dataSource: "数据来源：vnStat",
     dataUnit: "流量单位按 1024 换算",
+    chartUnavailable: "暂时无法显示图表",
+    reloadPage: "重新加载页面",
     refreshingNote: "正在获取最新数据，当前数值为上次成功获取的结果。"
   } : {
     skip: "Skip to main content",
@@ -27,6 +29,8 @@ export function dashboardCopy(language: string) {
     tableHint: "Raw counters · Sort or export to CSV",
     dataSource: "Data source: vnStat",
     dataUnit: "Units use powers of 1024",
+    chartUnavailable: "The chart is unavailable",
+    reloadPage: "Reload page",
     refreshingNote: "Fetching new data. Current values are from the last successful request."
   };
 }

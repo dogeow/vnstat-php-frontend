@@ -40,17 +40,20 @@ export function ChartSection({
           <h2 id="chart-title" className="section-title">
             {payload.chart.title}
           </h2>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {payload.chart.description || payload.detail.title}
-          </p>
+          {payload.detail.title !== payload.chart.title ? (
+            <p className="mt-1 text-xs text-muted-foreground">
+              {payload.detail.title}
+            </p>
+          ) : null}
         </div>
         {hasPoints ? (
-          <div className="flex gap-1" aria-label={bootstrap.labels.chartHint}>
+          <div role="group" className="flex gap-1" aria-label={bootstrap.labels.chartHint}>
             {(["rx", "tx"] as const).map((key) => (
               <button
                 type="button"
                 key={key}
                 aria-pressed={visible[key]}
+                aria-disabled={visible[key] && (!visible.rx || !visible.tx)}
                 title={bootstrap.labels.chartHint}
                 onClick={() => toggleSeries(key)}
                 className={`flex min-h-10 items-center gap-2 rounded-lg px-3 text-xs transition-colors hover:bg-[var(--surface-soft)] ${visible[key] ? "text-foreground" : "text-muted-foreground line-through opacity-60"}`}
